@@ -204,7 +204,17 @@ let
     ''}
     chmod -R u+w $out
     ${lib.optionalString (cfg.includeWorkmuxStatus && pkgs ? workmux) ''
-      cp ${pkgs.workmux.src}/.pi/extensions/workmux-status.ts $out/workmux-status.ts
+      for f in ${pkgs.workmux.src}/resources/pi/extensions/workmux-status.ts \
+               ${pkgs.workmux.src}/.pi/extensions/workmux-status.ts; do
+        if [ -f "$f" ]; then
+          cp "$f" $out/workmux-status.ts
+          break
+        fi
+      done
+      if [ ! -f $out/workmux-status.ts ]; then
+        echo "workmux-status.ts not found in ${pkgs.workmux.src}" >&2
+        exit 1
+      fi
     ''}
   '';
 

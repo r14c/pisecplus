@@ -25,7 +25,7 @@ buildNpmPackage {
   meta = {
     description = "MCP server for enabling memory through a SQLite-backed knowledge graph";
     homepage = "https://github.com/r14c/mcp-server-memory-sqlite";
-    license = lib.licenses.apsl20;
+    license = lib.licenses.apple-psl20;
     mainProgram = "mcp-server-memory";
     platforms = lib.platforms.all;
   };
