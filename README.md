@@ -17,7 +17,7 @@ podman image. pi never installs or updates packages at runtime.
 - **`programs.pi` deployment** (`modules/pi.nix`) — agent dir generation, the
   `pi` wrapper, writable copies of the files pi must be able to rewrite
   (`pi-plan-mode.json`, `mcp.json`, `auth.json`), the merge-at-build-time skills
-  tree (bundled `jail-mcp-server` skill + `extraSkillDirs`), the extension tree
+  tree (bundled skills + `extraSkillDirs`), the extension tree
   (bundled `inject-context.ts` always, plus optional `extensionsSource`), and
   the pinned npm tree.
 - **container sandbox** (`programs.pi.container`) — the workmux podman sandbox
@@ -35,9 +35,11 @@ podman image. pi never installs or updates packages at runtime.
   playwright example: the jail, the `programs.mcp` entry, the shared
   `~/.cache/mcp-artifacts` directory bound at `/artifacts`, and the pi-sandbox
   `allowRead` grant.
-- **the `jail-mcp-server` skill** (`share/skills/jail-mcp-server/SKILL.md`) —
-  the scaffold, the defaults that must be turned off, the `--bind-try` trap,
-  and how to probe a jailed stdio server end to end.
+- **bundled skills** (`share/skills/`) — `jail-mcp-server` (the scaffold, the
+  defaults that must be turned off, the `--bind-try` trap, and how to probe a
+  jailed stdio server end to end), `git-commit` (the harness/model co-author
+  trailer format used on automated commits), and `memory` (the starter skill
+  shipped by the `mcp-server-memory` repo for the knowledge-graph server).
 
 ## Usage
 
@@ -130,7 +132,7 @@ home-manager's module system requires):
 | `examples/playwright.nix`        | minimal consumer module enabling that option          |
 | `share/pi-npm/`                  | pinned extension tree (`package.json` + lockfile)    |
 | `share/pi-extensions/`           | bundled extensions (inject-context)                  |
-| `share/skills/`                  | bundled skills (`jail-mcp-server`)                   |
+| `share/skills/`                  | bundled skills (`jail-mcp-server`, `git-commit`, `memory`) |
 
 ## Building
 
