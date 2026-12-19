@@ -28,7 +28,7 @@ export default function injectContext(pi: ExtensionAPI) {
       const modelName = ctx.model?.name ?? modelId;
 
       const manifest: Record<string, string> = {
-        HARNESS_NAME: "PiSol",
+        HARNESS_NAME: "PiSec+",
         MODEL_ID: `${modelId} (fq. ${provider}/${modelId})`,
         MODEL_NAME: modelName,
       };

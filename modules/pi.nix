@@ -195,6 +195,10 @@ let
 
   pi-extensions = pkgs.runCommand "pi-extensions" { } ''
     mkdir -p $out
+    # pisecplus's bundled extensions (inject-context.ts, which appends the
+    # harness/model/MCP manifest to the system prompt) are always included and
+    # auto-discovered from <agentDir>/extensions.
+    cp -r ${../share/pi-extensions}/. $out/
     ${lib.optionalString (cfg.extensionsSource != null) ''
       cp -r ${cfg.extensionsSource}/. $out/
     ''}

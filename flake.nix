@@ -43,15 +43,17 @@
 
       pisecplusLib = import ./lib.nix { inherit lib; };
 
-      # Jailed MCP servers plus the pi and workmux packages the modules default
-      # to. Also reachable through pisecplus.packages, but an overlay lets a
-      # consumer's programs.mcp name them as pkgs.<name>-jailed.
+      # Sandboxed MCP servers (plain packages are `<name>-unwrapped`) plus the
+      # pi and workmux packages the modules default to. Also reachable through
+      # pisecplus.packages, but an overlay lets a consumer's programs.mcp name
+      # them as pkgs.<name>.
       overlay =
         final: prev:
         let
           system = final.stdenv.hostPlatform.system;
-          # prev, not final: packages.nix overrides pkgs.playwright-mcp and
-          # builds the jails from the original nixpkgs package set.
+          # prev, not final: packages.nix wraps pkgs.playwright-mcp (and
+          # pkgs.mcp-nixos) in a jail and needs the original package set to
+          # build them from.
           packages = import ./packages.nix {
             inherit inputs system;
             pkgs = prev;
@@ -80,6 +82,9 @@
         import ./packages.nix {
           inherit inputs system;
           pkgs = import inputs.nixpkgs { inherit system; };
+        }
+        // {
+          pi = inputs.llm-agents.packages.${system}.pi;
         }
       );
 

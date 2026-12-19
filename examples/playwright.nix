@@ -1,4 +1,4 @@
-# Minimal consumer example: enable the jailed playwright MCP server.
+# Minimal consumer example: enable the sandboxed playwright MCP server.
 #
 # The implementation (jail package, programs.mcp entry, shared artifact dir,
 # pi-sandbox read grant) is shipped as programs.pi.services.playwright in

@@ -2,9 +2,9 @@
 #
 # pi-sandbox wraps bash and gates the built-in read/write/edit tools, while MCP
 # servers are plain child processes of pi. Each server therefore gets its own
-# nixpak bubblewrap jail, built here in the flake's package set so it is
-# reachable as pkgs.<name>-jailed and a consumer's programs.mcp can name it
-# with `command = lib.getExe pkgs.<name>-jailed;`.
+# nixpak bubblewrap jail, built here in the flake's package set. The plain
+# package is exported as `<name>-unwrapped`; `<name>` is the sandboxed wrapper,
+# so a consumer's programs.mcp can just name `command = lib.getExe pkgs.<name>;`.
 {
   inputs,
   system,
@@ -19,7 +19,7 @@ let
     inherit pkgs;
   };
 
-  mcp-server-memory = pkgs.callPackage ./packages/mcp-server-memory.nix { };
+  mcp-server-memory-unwrapped = pkgs.callPackage ./packages/mcp-server-memory.nix { };
 
   # Playwright only tests its own browser builds, so stay on Chromium rather
   # than an ungoogled build (version skew breaks the edges: tracing,
@@ -49,7 +49,7 @@ let
     '';
   };
 
-  playwright-mcp = pkgs.playwright-mcp.override {
+  playwright-mcp-unwrapped = pkgs.playwright-mcp.override {
     playwright-driver = pkgs.playwright-driver // {
       browsers = playwrightBrowsers;
     };
@@ -57,14 +57,14 @@ let
   };
 in
 {
-  inherit mcp-server-memory playwright-mcp;
+  inherit mcp-server-memory-unwrapped playwright-mcp-unwrapped;
 
   playwright-browsers = playwrightBrowsers;
 
-  mcp-server-memory-jailed =
+  mcp-server-memory =
     (mkNixPak {
       config = { sloth, ... }: {
-        app.package = mcp-server-memory;
+        app.package = mcp-server-memory-unwrapped;
         app.binPath = "bin/mcp-server-memory";
         dbus.enable = false;
         bubblewrap = {
@@ -84,10 +84,10 @@ in
   # mode forbids inbound ports. HOST stays pinned to loopback so the listener
   # never lands on another interface. Safe to run next to the MCP server — the
   # database is in WAL mode.
-  mcp-server-memory-web-jailed =
+  mcp-server-memory-web =
     (mkNixPak {
       config = { sloth, ... }: {
-        app.package = mcp-server-memory;
+        app.package = mcp-server-memory-unwrapped;
         app.binPath = "bin/mcp-server-memory-web";
         dbus.enable = false;
         bubblewrap = {
@@ -105,7 +105,9 @@ in
   # Queries search.nixos.org / history.nixos.org / api.github.com, so it needs
   # the network and a CA bundle — but no host files. An empty $HOME keeps
   # anything that wants a cache dir inside the sandbox.
-  mcp-nixos-jailed =
+  mcp-nixos-unwrapped = pkgs.mcp-nixos;
+
+  mcp-nixos =
     (mkNixPak {
       config = { sloth, ... }: {
         app.package = pkgs.mcp-nixos;
@@ -131,10 +133,10 @@ in
   # this jail's argv: sandbox policy logs "Activated seccomp-bpf sandbox for
   # process type: renderer"). So the jail is two layers, not one — bwrap's and
   # Chromium's.
-  playwright-mcp-jailed =
+  playwright-mcp =
     (mkNixPak {
       config = { sloth, ... }: {
-        app.package = playwright-mcp;
+        app.package = playwright-mcp-unwrapped;
         app.binPath = "bin/playwright-mcp";
         dbus.enable = false;
         etc.sslCertificates.enable = true;

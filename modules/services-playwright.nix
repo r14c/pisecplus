@@ -3,12 +3,13 @@
 # `programs.pi.services.playwright.enable = true;` wires the pieces a sandboxed
 # MCP server needs, and exercises several sandbox features at once:
 #
-#   1. the nixpak jail          packages.nix: playwright-mcp-jailed
+#   1. the nixpak jail          packages.nix: playwright-mcp
 #   2. the programs.mcp entry   command, env, args
 #   3. the shared artifact dir  ~/.cache/mcp-artifacts bound at /artifacts
 #   4. the pi sandbox grant     allowRead on ~/.cache/mcp-artifacts
 #
-# Requires pisecplus' overlay on nixpkgs so pkgs.playwright-mcp-jailed exists.
+# Requires pisecplus' overlay on nixpkgs so pkgs.playwright-mcp (the jailed
+# wrapper) exists; pkgs.playwright-mcp-unwrapped is the plain package.
 #
 # The four playwright-specific traps are documented at their fixes in
 # packages.nix and below: browser build (trimmed, but both chromium builds
@@ -71,7 +72,7 @@ in
       servers.playwright = {
         enabled = cfg.enabled;
         exposure = cfg.exposure;
-        command = lib.getExe pkgs.playwright-mcp-jailed;
+        command = lib.getExe pkgs.playwright-mcp;
         env = {
           PLAYWRIGHT_MCP_USER_DATA_DIR = "/tmp/playwright-profile";
           PLAYWRIGHT_MCP_SANDBOX = "true";

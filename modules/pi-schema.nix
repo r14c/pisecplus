@@ -1120,10 +1120,11 @@ in
 
     extensionsSource = mkOption {
       type = types.nullOr types.path;
-      default = ../share/pi-extensions;
+      default = null;
       description = ''
-        Directory of local pi extensions, copied into agentDir/extensions at
-        build time. Set null to build no local extension tree.
+        Extra directory of local pi extensions, copied into agentDir/extensions
+        at build time. pisecplus's bundled extensions (inject-context.ts) are
+        always included; this option adds more.
       '';
     };
 

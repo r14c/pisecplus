@@ -17,8 +17,9 @@ podman image. pi never installs or updates packages at runtime.
 - **`programs.pi` deployment** (`modules/pi.nix`) — agent dir generation, the
   `pi` wrapper, writable copies of the files pi must be able to rewrite
   (`pi-plan-mode.json`, `mcp.json`, `auth.json`), the merge-at-build-time skills
-  tree (bundled `jail-mcp-server` skill + `extraSkillDirs`), the local extension
-  tree, and the pinned npm tree.
+  tree (bundled `jail-mcp-server` skill + `extraSkillDirs`), the extension tree
+  (bundled `inject-context.ts` always, plus optional `extensionsSource`), and
+  the pinned npm tree.
 - **container sandbox** (`programs.pi.container`) — the workmux podman sandbox
   extracted from home-manager: a `streamLayeredImage` with the pi harness and
   tools, a separate `agent-sandbox` agent dir whose store symlinks resolve
@@ -27,11 +28,11 @@ podman image. pi never installs or updates packages at runtime.
   bwrap network egress allowlist while its filesystem sandbox is disabled (the
   container is the filesystem boundary).
 - **sandboxed MCP server patterns** (`packages.nix`,
-  `modules/services-playwright.nix`) — nixpak bubblewrap jails reachable as
-  `pkgs.<name>-jailed` through `overlays.default`: `mcp-server-memory-jailed`,
-  `mcp-server-memory-web-jailed`, `mcp-nixos-jailed`, and
-  `playwright-mcp-jailed`. `programs.pi.services.playwright.enable = true;`
-  ships the playwright example: the jail, the `programs.mcp` entry, the shared
+  `modules/services-playwright.nix`) — nixpak bubblewrap jails: the plain
+  package is `pkgs.<name>-unwrapped`, and `pkgs.<name>` is the sandboxed
+  wrapper (`mcp-server-memory`, `mcp-server-memory-web`, `mcp-nixos`,
+  `playwright-mcp`). `programs.pi.services.playwright.enable = true;` ships the
+  playwright example: the jail, the `programs.mcp` entry, the shared
   `~/.cache/mcp-artifacts` directory bound at `/artifacts`, and the pi-sandbox
   `allowRead` grant.
 - **the `jail-mcp-server` skill** (`share/skills/jail-mcp-server/SKILL.md`) —
@@ -42,7 +43,7 @@ podman image. pi never installs or updates packages at runtime.
 
 ```nix
 {
-  inputs.pisecplus.url = "path:/home/xj9/src/r14c/pisecplus"; # or git url
+  inputs.pisecplus.url = "github:r14c/pisecplus";
 
   # nixpkgs.overlays = [ inputs.pisecplus.overlays.default ];
   # home-manager sharedModules = [ inputs.pisecplus.homeModules.default ];
@@ -51,7 +52,7 @@ podman image. pi never installs or updates packages at runtime.
 }
 ```
 
-The module uses `pkgs.pi`, `pkgs.workmux` and the `pkgs.*-jailed` packages from
+The module uses `pkgs.pi`, `pkgs.workmux` and the sandboxed `pkgs.*` MCP packages from
 `pisecplus.overlays.default`; apply the overlay to `nixpkgs.overlays` (or set
 `programs.pi.package` explicitly).
 
@@ -128,7 +129,7 @@ home-manager's module system requires):
 | `modules/services-playwright.nix`| the sandboxed-MCP example as a first-class option     |
 | `examples/playwright.nix`        | minimal consumer module enabling that option          |
 | `share/pi-npm/`                  | pinned extension tree (`package.json` + lockfile)    |
-| `share/pi-extensions/`           | local extensions (inject-context)                    |
+| `share/pi-extensions/`           | bundled extensions (inject-context)                  |
 | `share/skills/`                  | bundled skills (`jail-mcp-server`)                   |
 
 ## Building

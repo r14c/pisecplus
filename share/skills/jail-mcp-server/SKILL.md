@@ -16,9 +16,10 @@ tool call); not nix-flatpak (it only narrows an app that is already a flatpak).
 ## Where the code lives
 
 `packages.nix` at the flake root — not a `let` inside the config module, so
-every jail is reachable as `pkgs.<name>-jailed` through
-`overlays.default`. A consumer's `programs.mcp.servers.<name>` then only names
-it: `command = lib.getExe pkgs.<name>-jailed;`.
+every jail is reachable through `overlays.default` as `pkgs.<name>`, with the
+plain package exported as `pkgs.<name>-unwrapped`. A consumer's
+`programs.mcp.servers.<name>` then only names the sandboxed one:
+`command = lib.getExe pkgs.<name>;`.
 
 `modules/services-playwright.nix` is the worked example shipped as
 `programs.pi.services.playwright.enable = true;`, and shows all four moving
@@ -32,7 +33,7 @@ mkNixPak = inputs.nixpak.lib.nixpak {
   inherit pkgs;
 };
 
-<name>-jailed =
+<name> =
   (mkNixPak {
     config = { sloth, ... }: {
       app.package = <server package>;
@@ -49,7 +50,7 @@ mkNixPak = inputs.nixpak.lib.nixpak {
 ```
 
 `inputs.nixpak` is a direct flake input; the jail builders live in
-`packages.nix` so every consumer sees the same `pkgs.<name>-jailed`.
+`packages.nix` so every consumer sees the same sandboxed `pkgs.<name>`.
 
 ## The model is inverted
 
