@@ -8,6 +8,31 @@ Everything is declarative: pi's extension tree is built by Nix from a pinned
 skills are built into store paths, and the container sandbox is a nix-built
 podman image. pi never installs or updates packages at runtime.
 
+## Security posture
+
+- **Declarative dependencies.** Everything pi loads is built by Nix from pinned
+  sources: the npm extension tree comes from a lockfile, pruned to the
+  extension list in `settings.packages`; local extensions and skills are store
+  paths; the container image is a nix-built `streamLayeredImage`. pi never
+  installs or updates packages at runtime, so the code a session can load is
+  the code pinned in the flake.
+- **Container sandbox (workmux).** Agent panes run in a podman container built
+  by the flake, and the container is the filesystem boundary. The host agent
+  dir is not mounted; the container gets its own `agent-sandbox` dir whose
+  symlinks point only at the pi store paths the image carries, plus explicitly
+  configured bind mounts (auth, secrets).
+- **Egress control in the agent container.** Inside the container pi-sandbox
+  keeps its bwrap network sandbox: commands run in a netns with only loopback,
+  and DNS/filtering happen at a host-side proxy that only allows the configured
+  domains. Its filesystem sandbox is disabled because the container is the
+  filesystem boundary.
+- **MCP servers in bwrap jails.** pi-sandbox wraps bash and the built-in
+  file tools, not MCP servers — those are plain child processes of pi, so each
+  server gets its own nixpak bubblewrap jail: an empty sandbox with read-only
+  `/nix/store` and only the network, tmpfs and binds it declares. Plain
+  packages are `<name>-unwrapped`; `<name>` is the sandboxed wrapper. The
+  playwright jail is two layers: nixpak outside, Chromium's own sandbox inside.
+
 ## What's in the box
 
 - **`programs.pi.*` schema** (`modules/pi-schema.nix`) — typed options for
