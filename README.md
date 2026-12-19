@@ -1,4 +1,4 @@
-# pi security plus
+# pi secure plus
 
 a generic pi harness, with a pretty nice sandbox. including patterns for
 operating sandboxed MCP servers.
