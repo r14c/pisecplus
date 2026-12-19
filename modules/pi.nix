@@ -316,11 +316,19 @@ let
   guestDirs = lib.filter (d: d != "/" && d != "") (
     lib.unique (map (m: builtins.dirOf m.guestPath) containerMounts)
   );
-  mkdirDirs = lib.unique ([ "/tmp" ] ++ guestDirs);
+  mkdirDirs = lib.unique (
+    [
+      "/tmp"
+      container.homeDirectory
+    ]
+    ++ guestDirs
+  );
   mkdirDirsRel = lib.concatMapStringsSep " " (
     d: lib.escapeShellArg (lib.removePrefix "/" d)
   ) mkdirDirs;
-  chmodDirs = lib.filter (d: lib.hasPrefix "/tmp" d) mkdirDirs;
+  chmodDirs = lib.unique (
+    lib.filter (d: lib.hasPrefix "/tmp" d || d == container.homeDirectory) mkdirDirs
+  );
   chmodDirsRel = lib.concatMapStringsSep " " (
     d: lib.escapeShellArg (lib.removePrefix "/" d)
   ) chmodDirs;
@@ -374,11 +382,11 @@ let
     mkdir -p $out/etc
     cat > $out/etc/passwd <<EOF
     root:x:0:0:root:/root:/bin/sh
-    ${config.home.username}:x:${toString config.home.uid}:100:${config.home.username}:${config.home.homeDirectory}:/bin/sh
+    ${container.userName}:x:${toString container.uid}:${toString container.gid}:${container.userName}:${container.homeDirectory}:/bin/sh
     EOF
     cat > $out/etc/group <<EOF
     root:x:0:
-    users:x:100:
+    ${container.userName}:x:${toString container.gid}:
     EOF
   '';
 
@@ -438,6 +446,7 @@ let
       Cmd = [ "/bin/bash" ];
       Env = [
         "PATH=/usr/local/bin:/usr/bin:/bin"
+        "HOME=${container.homeDirectory}"
         "PI_CODING_AGENT_DIR=${container.guestAgentDir}"
         "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"
         "CURL_CA_BUNDLE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt"

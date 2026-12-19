@@ -903,6 +903,34 @@ let
       imageName = setting types.str "localhost/workmux-sandbox-pi";
       imageTag = setting types.str "latest";
 
+      userName = mkOption {
+        type = types.str;
+        default = "pi";
+        description = "Unprivileged user name inside the container image.";
+      };
+
+      homeDirectory = mkOption {
+        type = types.str;
+        default = "/home/pi";
+        description = ''
+          Home directory inside the container image. workmux runs agent panes
+          with HOME=/tmp regardless; this is the passwd home and the image's
+          default HOME.
+        '';
+      };
+
+      uid = mkOption {
+        type = types.ints.positive;
+        default = if config.home.uid != null then config.home.uid else 1000;
+        description = "Numeric uid for the container user (match the host uid that runs the container).";
+      };
+
+      gid = mkOption {
+        type = types.ints.positive;
+        default = 100;
+        description = "Numeric gid for the container user's primary group.";
+      };
+
       guestAgentDir = mkOption {
         type = types.str;
         default = "/tmp/.pi/agent";
