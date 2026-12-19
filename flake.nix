@@ -2,10 +2,10 @@
   description = "pisecplus — a generic declarative pi harness with a sandbox";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -15,7 +15,7 @@
     };
 
     workmux = {
-      url = "github:raine/workmux/v0.1.213";
+      url = "github:raine/workmux";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -23,6 +23,7 @@
     # rebuild the pi package against a different nixpkgs than home-manager.
     llm-agents = {
       url = "github:numtide/llm-agents.nix";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
 
     peon-ping = {
