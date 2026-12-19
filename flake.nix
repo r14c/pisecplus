@@ -1,0 +1,166 @@
+{
+  description = "pisecplus — a generic declarative pi harness with a sandbox";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+
+    home-manager = {
+      url = "github:nix-community/home-manager/release-26.05";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    nixpak = {
+      url = "github:nixpak/nixpak";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    workmux = {
+      url = "github:raine/workmux/v0.1.213";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # llm-agents keeps its own nixpkgs pin: forcing it to follow here would
+    # rebuild the pi package against a different nixpkgs than home-manager.
+    llm-agents = {
+      url = "github:numtide/llm-agents.nix";
+    };
+
+    peon-ping = {
+      url = "github:PeonPing/peon-ping";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
+
+  outputs =
+    inputs:
+    let
+      inherit (inputs.nixpkgs) lib;
+
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
+
+      pisecplusLib = import ./lib.nix { inherit lib; };
+
+      # Jailed MCP servers plus the pi and workmux packages the modules default
+      # to. Also reachable through pisecplus.packages, but an overlay lets a
+      # consumer's programs.mcp name them as pkgs.<name>-jailed.
+      overlay =
+        final: prev:
+        let
+          system = final.stdenv.hostPlatform.system;
+          # prev, not final: packages.nix overrides pkgs.playwright-mcp and
+          # builds the jails from the original nixpkgs package set.
+          packages = import ./packages.nix {
+            inherit inputs system;
+            pkgs = prev;
+          };
+        in
+        packages
+        // {
+          pi = inputs.llm-agents.packages.${system}.pi;
+          workmux = inputs.workmux.packages.${system}.default;
+        };
+
+      pkgsFor =
+        system:
+        import inputs.nixpkgs {
+          inherit system;
+          overlays = [ overlay ];
+        };
+    in
+    {
+      lib = pisecplusLib;
+
+      overlays.default = overlay;
+
+      packages = lib.genAttrs systems (
+        system:
+        import ./packages.nix {
+          inherit inputs system;
+          pkgs = import inputs.nixpkgs { inherit system; };
+        }
+      );
+
+      homeModules = {
+        default = ./modules;
+        pi-schema = ./modules/pi-schema.nix;
+        pi = ./modules/pi.nix;
+        playwright = ./modules/services-playwright.nix;
+        playwright-example = ./examples/playwright.nix;
+      };
+
+      # Imports the module with the playwright example enabled, so the option
+      # declarations, generated config and jailed packages all evaluate.
+      checks = lib.genAttrs systems (system: {
+        example =
+          (inputs.home-manager.lib.homeManagerConfiguration {
+            pkgs = pkgsFor system;
+            modules = [
+              inputs.self.homeModules.default
+              {
+                home = {
+                  username = "example";
+                  homeDirectory = "/home/example";
+                  stateVersion = "26.05";
+                };
+                programs.pi = {
+                  enable = true;
+                  services.playwright.enable = true;
+                };
+              }
+            ];
+          }).activationPackage;
+
+        # The container sandbox: image, agent-sandbox dir, workmux config.
+        container =
+          (inputs.home-manager.lib.homeManagerConfiguration {
+            pkgs = pkgsFor system;
+            modules = [
+              inputs.self.homeModules.default
+              (
+                { config, pkgs, ... }:
+                {
+                  home = {
+                    username = "example";
+                    homeDirectory = "/home/example";
+                    stateVersion = "26.05";
+                  };
+                  programs.pi = {
+                    enable = true;
+                    settings = {
+                      defaultProvider = "deepseek";
+                      extensions = [ "${config.programs.pi.agentDir}/extensions/inject-context.ts" ];
+                      packages = [
+                        "npm:pi-sandbox@0.9.0"
+                        "npm:pi-subagents@0.90.0"
+                        "npm:@narumitw/pi-plan-mode@0.66.2"
+                      ];
+                    };
+                    sandbox = {
+                      filesystem.denyRead = [ "~/.ssh" ];
+                    };
+                    auth.deepseek = {
+                      type = "api_key";
+                      key = "!cat /run/secrets/deepseek";
+                    };
+                    container = {
+                      enable = true;
+                      workmux.enable = true;
+                      # Keep the check light: the default tool list includes
+                      # workmux, a Tauri build. The image shape is the same.
+                      tools = with pkgs; [
+                        bashInteractive
+                        coreutils
+                      ];
+                      extraMounts = [ "~/.config/sops-nix/secrets/deepseek-api-key" ];
+                    };
+                  };
+                }
+              )
+            ];
+          }).activationPackage;
+      });
+    };
+}

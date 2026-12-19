@@ -1,0 +1,138 @@
+# pi security plus
+
+a generic pi harness, with a pretty nice sandbox. including patterns for
+operating sandboxed MCP servers.
+
+Everything is declarative: pi's extension tree is built by Nix from a pinned
+`package.json`/`package-lock.json` (`importNpmLock`), local extensions and
+skills are built into store paths, and the container sandbox is a nix-built
+podman image. pi never installs or updates packages at runtime.
+
+## What's in the box
+
+- **`programs.pi.*` schema** (`modules/pi-schema.nix`) — typed options for
+  `settings.json`, `models.json`, `sandbox.json`, `auth.json`,
+  `pi-plan-mode.json`, `web-search.json`, plus the declarative build and
+  container options.
+- **`programs.pi` deployment** (`modules/pi.nix`) — agent dir generation, the
+  `pi` wrapper, writable copies of the files pi must be able to rewrite
+  (`pi-plan-mode.json`, `mcp.json`, `auth.json`), the merge-at-build-time skills
+  tree (bundled `jail-mcp-server` skill + `extraSkillDirs`), the local extension
+  tree, and the pinned npm tree.
+- **container sandbox** (`programs.pi.container`) — the workmux podman sandbox
+  extracted from home-manager: a `streamLayeredImage` with the pi harness and
+  tools, a separate `agent-sandbox` agent dir whose store symlinks resolve
+  inside the image, and a systemd user oneshot that stream-loads the image and
+  re-checks `podman image inspect`. Inside the container pi-sandbox keeps its
+  bwrap network egress allowlist while its filesystem sandbox is disabled (the
+  container is the filesystem boundary).
+- **sandboxed MCP server patterns** (`packages.nix`,
+  `modules/services-playwright.nix`) — nixpak bubblewrap jails reachable as
+  `pkgs.<name>-jailed` through `overlays.default`: `mcp-server-memory-jailed`,
+  `mcp-server-memory-web-jailed`, `mcp-nixos-jailed`, and
+  `playwright-mcp-jailed`. `programs.pi.services.playwright.enable = true;`
+  ships the playwright example: the jail, the `programs.mcp` entry, the shared
+  `~/.cache/mcp-artifacts` directory bound at `/artifacts`, and the pi-sandbox
+  `allowRead` grant.
+- **the `jail-mcp-server` skill** (`share/skills/jail-mcp-server/SKILL.md`) —
+  the scaffold, the defaults that must be turned off, the `--bind-try` trap,
+  and how to probe a jailed stdio server end to end.
+
+## Usage
+
+```nix
+{
+  inputs.pisecplus.url = "path:/home/xj9/src/r14c/pisecplus"; # or git url
+
+  # nixpkgs.overlays = [ inputs.pisecplus.overlays.default ];
+  # home-manager sharedModules = [ inputs.pisecplus.homeModules.default ];
+  # or in a home-manager module:
+  imports = [ inputs.pisecplus.homeModules.default ];
+}
+```
+
+The module uses `pkgs.pi`, `pkgs.workmux` and the `pkgs.*-jailed` packages from
+`pisecplus.overlays.default`; apply the overlay to `nixpkgs.overlays` (or set
+`programs.pi.package` explicitly).
+
+Minimal settings module (declaration and settings stay separate, as
+home-manager's module system requires):
+
+```nix
+{
+  programs.pi = {
+    enable = true;
+
+    settings = {
+      defaultProvider = "deepseek";
+      defaultModel = "deepseek-flash";
+      packages = [ "npm:pi-sandbox@0.9.0" "npm:pi-subagents@0.90.0" /* ... */ ];
+      extensions = [ "${config.programs.pi.agentDir}/extensions/inject-context.ts" ];
+    };
+
+    sandbox = {
+      filesystem = {
+        denyRead = [ "~/.ssh" "~/.config/sops-nix" ];
+        allowRead = [ "~/.cache/mcp-artifacts" ];
+      };
+      network.allowedDomains = [ "example.org" ];
+    };
+
+    auth.deepseek = {
+      type = "api_key";
+      key = "!cat ${config.sops.secrets.deepseek-api-key.path}";
+    };
+  };
+
+  # sandboxed MCP server example
+  programs.pi.services.playwright.enable = true;
+
+  # container sandbox for workmux agent panes
+  programs.pi.container = {
+    enable = true;
+    workmux.enable = true;
+    extraMounts = [ "~/.config/sops-nix/secrets/deepseek-api-key" ];
+  };
+}
+```
+
+### Options
+
+- `programs.pi.enable`, `agentDir`, `auth`, `settings`, `models`, `sandbox`,
+  `planMode`, `webSearch` — the pi config schema.
+- `programs.pi.package`, `extraRuntimeInputs`, `wrapperEnv`, `agentsMd`,
+  `glossary`, `extraSkillDirs`, `extensionsSource`,
+  `includeWorkmuxStatus`, `npm` — the declarative build. `npm` derives the
+  direct dependencies from pi's own extension list
+  (`programs.pi.settings.packages`, `npm:name@version` specs), checks them
+  against the pinned catalog lockfile in `npm.npmRoot` (default
+  `share/pi-npm`), and prunes the lock to that transitive closure before
+  `importNpmLock` builds `node_modules`. `npm = null` leaves npm to pi at
+  runtime; the bundled fallback manifest contains just `pi-sandbox`.
+- `programs.pi.container.*` — `enable`, `imageName`, `imageTag`,
+  `guestAgentDir`, `agentConfigDir`, `tools`, `extraPackages`,
+  `extraStorePaths`, `extraMounts`, `workmux.{enable,extraConfig}`.
+- `programs.pi.services.playwright.*` — `enable`, `enabled`, `exposure`.
+- `programs.mcp.*` — home-manager's own MCP schema; pi reads `mcp.json` and the
+  module copies it writable into the agent dir when `programs.mcp.enable` is
+  set.
+
+## Layout
+
+| Path                             | Purpose                                              |
+| -------------------------------- | ---------------------------------------------------- |
+| `flake.nix`                      | inputs, `overlays.default`, `packages`, `homeModules`, checks |
+| `packages.nix`                   | nixpak jail builders + playwright browser trimming   |
+| `modules/pi-schema.nix`          | `options.programs.pi` declaration                    |
+| `modules/pi.nix`                 | pi deployment + container sandbox config             |
+| `modules/services-playwright.nix`| the sandboxed-MCP example as a first-class option     |
+| `examples/playwright.nix`        | minimal consumer module enabling that option          |
+| `share/pi-npm/`                  | pinned extension tree (`package.json` + lockfile)    |
+| `share/pi-extensions/`           | local extensions (inject-context)                    |
+| `share/skills/`                  | bundled skills (`jail-mcp-server`)                   |
+
+## Building
+
+```bash
+nix build '.#checks.x86_64-linux.example'
+```
