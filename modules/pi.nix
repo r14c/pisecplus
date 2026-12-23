@@ -193,6 +193,29 @@ let
         };
       };
 
+  piPins =
+    if cfg.npm == null then
+      null
+    else
+      pkgs.writeShellApplication {
+        name = "pi-pins";
+        runtimeInputs = [
+          cfg.npm.nodejs
+          pkgs.libnotify
+        ];
+        text = ''
+          export PI_PINS_MANIFEST=${lib.escapeShellArg (toString cfg.npm.npmRoot)}
+          export PI_PINS_SEMVER=${lib.escapeShellArg "${cfg.npm.nodejs}/lib/node_modules/npm/node_modules/semver"}
+          export PI_PINS_ATTR=${lib.escapeShellArg cfg.pins.attr}
+          ${lib.optionalString (cfg.pins.repo != null) (
+            "export PI_PINS_REPO=${lib.escapeShellArg cfg.pins.repo}"
+          )}
+          exec node ${../share/pi-pins.cjs} "$@"
+        '';
+      };
+
+  pinsEnabled = cfg.pins.enable && cfg.npm != null;
+
   pi-extensions = pkgs.runCommand "pi-extensions" { } ''
     mkdir -p $out
     # pisecplus's bundled extensions (inject-context.ts, which appends the
@@ -533,7 +556,7 @@ in
 {
   config = lib.mkMerge [
     (lib.mkIf cfg.enable {
-      home.packages = [ piWrapper ];
+      home.packages = [ piWrapper ] ++ lib.optional pinsEnabled piPins;
 
       home.file = {
         "${cfg.agentDir}/models.json".source = pi-models;
@@ -593,6 +616,32 @@ in
           install -Dm600 ${pi-auth} ${cfg.agentDir}/auth.json
         ''}
       '';
+    })
+    (lib.mkIf (cfg.enable && pinsEnabled && cfg.pins.audit) {
+      systemd.user.services.pi-pins-audit = {
+        Unit.Description = "Check pinned pi extensions for security advisories";
+        Service = {
+          Type = "oneshot";
+          ExecStart = "${piPins}/bin/pi-pins audit --notify";
+          # notify-send needs the session bus; the user manager may not have
+          # DBUS_SESSION_BUS_ADDRESS in its environment under linger. %t is
+          # the user runtime dir (/run/user/<uid>), available at unit runtime;
+          # home.uid is null in standalone home-manager.
+          Environment = [ "DBUS_SESSION_BUS_ADDRESS=unix:path=%t/bus" ];
+          # OSV querybatch plus per-advisory fetches can outlast the 90s default.
+          TimeoutStartSec = "300";
+        };
+      };
+
+      systemd.user.timers.pi-pins-audit = {
+        Unit.Description = "Daily pi extension pin security check";
+        Timer = {
+          OnCalendar = "daily";
+          Persistent = true;
+          RandomizedDelaySec = "1h";
+        };
+        Install.WantedBy = [ "timers.target" ];
+      };
     })
     (lib.mkIf (cfg.enable && container.enable) {
       home.activation.writePiContainerConfig = lib.hm.dag.entryAfter [ "writePiWritableConfig" ] ''

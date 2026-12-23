@@ -137,6 +137,13 @@ home-manager's module system requires):
   `share/pi-npm`), and prunes the lock to that transitive closure before
   `importNpmLock` builds `node_modules`. `npm = null` leaves npm to pi at
   runtime; the bundled fallback manifest contains just `pi-sandbox`.
+- `programs.pi.pins.*` — `enable`, `repo`, `attr`, `audit`. Installs the
+  `pi-pins` wrapper (audit the pinned npm tree against OSV, `bump`
+  security-driven or `--all` pins, verify with
+  `nix build path:<repo>#<attr>` when `repo` is set) and, by default, a daily
+  `pi-pins-audit` user timer that notifies on new advisories. The manifest is
+  `programs.pi.npm.npmRoot`; pass that as a plain string path so `bump` can
+  edit it.
 - `programs.pi.container.*` — `enable`, `imageName`, `imageTag`,
   `guestAgentDir`, `agentConfigDir`, `tools`, `extraPackages`,
   `extraStorePaths`, `extraMounts`, `workmux.{enable,extraConfig}`.
@@ -156,6 +163,7 @@ home-manager's module system requires):
 | `modules/services-playwright.nix`| the sandboxed-MCP example as a first-class option     |
 | `examples/playwright.nix`        | minimal consumer module enabling that option          |
 | `share/pi-npm/`                  | pinned extension tree (`package.json` + lockfile)    |
+| `share/pi-pins.cjs`              | `pi-pins` audit/bump implementation                  |
 | `share/pi-extensions/`           | bundled extensions (inject-context)                  |
 | `share/skills/`                  | bundled skills (`jail-mcp-server`, `git-commit`, `memory`) |
 

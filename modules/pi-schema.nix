@@ -1174,7 +1174,9 @@ in
                 (package-lock.json). Direct dependencies are derived from
                 programs.pi.settings.packages npm: specs, or from this
                 directory's package.json when settings.packages is unset; the
-                lockfile is pruned to their transitive closure.
+                lockfile is pruned to their transitive closure. Set this as a
+                plain string path (not a flake store path) if you want
+                `pi-pins bump` to edit it in place.
               '';
             };
             nodejs = mkOption {
@@ -1195,6 +1197,43 @@ in
         lockfile in npmRoot, and node_modules is built by importNpmLock and
         installed into agentDir/npm. pi never installs or updates packages
         itself. Set null to leave npm to pi at runtime.
+      '';
+    };
+
+    pins = mkOption {
+      type = types.submodule {
+        options = {
+          enable = mkOption {
+            type = types.bool;
+            default = true;
+            description = "Install the pi-pins audit/bump wrapper. Requires programs.pi.npm.";
+          };
+          repo = mkOption {
+            type = types.nullOr types.str;
+            default = null;
+            description = ''
+              Path to the flake repo pi-pins runs `nix build path:<repo>#<attr>`
+              against after a bump. Null skips build verification. Set this as
+              a plain string (e.g. `"${config.home.homeDirectory}/..."`) so it
+              names the writable checkout rather than a store copy.
+            '';
+          };
+          attr = mkOption {
+            type = types.str;
+            default = "legacyPackages.${pkgs.stdenv.hostPlatform.system}.homeConfigurations.${config.home.username}.activationPackage";
+            description = "Flake attribute (relative to repo) verified after a bump.";
+          };
+          audit = mkOption {
+            type = types.bool;
+            default = true;
+            description = "Run `pi-pins audit --notify` daily via a systemd user timer.";
+          };
+        };
+      };
+      default = { };
+      description = ''
+        Audit the pinned npm extension tree against OSV and bump fixable pins.
+        The manifest is programs.pi.npm.npmRoot.
       '';
     };
 
