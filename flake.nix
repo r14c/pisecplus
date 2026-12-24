@@ -4,6 +4,8 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
+    flake-parts.url = "github:hercules-ci/flake-parts";
+
     home-manager = {
       url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -73,100 +75,116 @@
           overlays = [ overlay ];
         };
     in
-    {
-      lib = pisecplusLib;
+    inputs.flake-parts.lib.mkFlake { inherit inputs; } {
+      inherit systems;
 
-      overlays.default = overlay;
+      flake = {
+        lib = pisecplusLib;
 
-      packages = lib.genAttrs systems (
-        system:
-        import ./packages.nix {
-          inherit inputs system;
-          pkgs = import inputs.nixpkgs { inherit system; };
-        }
-        // {
-          pi = inputs.llm-agents.packages.${system}.pi;
-        }
-      );
+        overlays.default = overlay;
 
-      homeModules = {
-        default = ./modules;
-        pi-schema = ./modules/pi-schema.nix;
-        pi = ./modules/pi.nix;
-        playwright = ./modules/services-playwright.nix;
-        playwright-example = ./examples/playwright.nix;
+        homeModules = {
+          default = ./modules;
+          pi-schema = ./modules/pi-schema.nix;
+          pi = ./modules/pi.nix;
+          playwright = ./modules/services-playwright.nix;
+          playwright-example = ./examples/playwright.nix;
+        };
       };
 
-      # Imports the module with the playwright example enabled, so the option
-      # declarations, generated config and jailed packages all evaluate.
-      checks = lib.genAttrs systems (system: {
-        example =
-          (inputs.home-manager.lib.homeManagerConfiguration {
-            pkgs = pkgsFor system;
-            modules = [
-              inputs.self.homeModules.default
-              {
-                home = {
-                  username = "example";
-                  homeDirectory = "/home/example";
-                  stateVersion = "26.05";
-                };
-                programs.pi = {
-                  enable = true;
-                  services.playwright.enable = true;
-                };
-              }
-            ];
-          }).activationPackage;
+      perSystem =
+        { system, ... }:
+        {
+          packages =
+            import ./packages.nix {
+              inherit inputs system;
+              pkgs = import inputs.nixpkgs { inherit system; };
+            }
+            // {
+              pi = inputs.llm-agents.packages.${system}.pi;
+            };
 
-        # The container sandbox: image, agent-sandbox dir, workmux config.
-        container =
-          (inputs.home-manager.lib.homeManagerConfiguration {
-            pkgs = pkgsFor system;
-            modules = [
-              inputs.self.homeModules.default
-              (
-                { config, pkgs, ... }:
-                {
-                  home = {
-                    username = "example";
-                    homeDirectory = "/home/example";
-                    stateVersion = "26.05";
-                  };
-                  programs.pi = {
-                    enable = true;
-                    settings = {
-                      defaultProvider = "deepseek";
-                      extensions = [ "${config.programs.pi.agentDir}/extensions/inject-context.ts" ];
-                      packages = [
-                        "npm:pi-sandbox@0.9.0"
-                        "npm:pi-subagents@0.90.0"
-                        "npm:@narumitw/pi-plan-mode@0.66.2"
-                      ];
-                    };
-                    sandbox = {
-                      filesystem.denyRead = [ "~/.ssh" ];
-                    };
-                    auth.deepseek = {
-                      type = "api_key";
-                      key = "!cat /run/secrets/deepseek";
-                    };
-                    container = {
-                      enable = true;
-                      workmux.enable = true;
-                      # Keep the check light: the default tool list includes
-                      # workmux, a Tauri build. The image shape is the same.
-                      tools = with pkgs; [
-                        bashInteractive
-                        coreutils
-                      ];
-                      extraMounts = [ "~/.config/sops-nix/secrets/deepseek-api-key" ];
-                    };
-                  };
-                }
-              )
-            ];
-          }).activationPackage;
-      });
+          # Imports the module with the playwright example enabled, so the
+          # option declarations, generated config and jailed packages all
+          # evaluate. The container check is the container sandbox: image,
+          # agent-sandbox dir, workmux config.
+          checks =
+            let
+              example =
+                (inputs.home-manager.lib.homeManagerConfiguration {
+                  pkgs = pkgsFor system;
+                  modules = [
+                    inputs.self.homeModules.default
+                    {
+                      home = {
+                        username = "example";
+                        homeDirectory = "/home/example";
+                        stateVersion = "26.05";
+                      };
+                      programs.pi = {
+                        enable = true;
+                        services.playwright.enable = true;
+                      };
+                    }
+                  ];
+                }).activationPackage;
+
+              container =
+                (inputs.home-manager.lib.homeManagerConfiguration {
+                  pkgs = pkgsFor system;
+                  modules = [
+                    inputs.self.homeModules.default
+                    (
+                      { config, pkgs, ... }:
+                      {
+                        home = {
+                          username = "example";
+                          homeDirectory = "/home/example";
+                          stateVersion = "26.05";
+                        };
+                        programs.pi = {
+                          enable = true;
+                          settings = {
+                            defaultProvider = "deepseek";
+                            extensions = [
+                              "${config.programs.pi.agentDir}/extensions/inject-context.ts"
+                            ];
+                            packages = [
+                              "npm:pi-sandbox@0.9.0"
+                              "npm:pi-subagents@0.90.0"
+                              "npm:@narumitw/pi-plan-mode@0.66.2"
+                            ];
+                          };
+                          sandbox = {
+                            filesystem.denyRead = [ "~/.ssh" ];
+                          };
+                          auth.deepseek = {
+                            type = "api_key";
+                            key = "!cat /run/secrets/deepseek";
+                          };
+                          container = {
+                            enable = true;
+                            workmux.enable = true;
+                            # Keep the check light: the default tool list
+                            # includes workmux, a Tauri build. The image shape
+                            # is the same.
+                            tools = with pkgs; [
+                              bashInteractive
+                              coreutils
+                            ];
+                            extraMounts = [
+                              "~/.config/sops-nix/secrets/deepseek-api-key"
+                            ];
+                          };
+                        };
+                      }
+                    )
+                  ];
+                }).activationPackage;
+            in
+            {
+              inherit example container;
+            };
+        };
     };
 }
