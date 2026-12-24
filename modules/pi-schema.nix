@@ -943,7 +943,8 @@ let
         description = ''
           Host directory for the container sandbox's pi agent config. Its files
           are symlinks to the store paths the image also carries, so they
-          resolve inside the container.
+          resolve inside the container; mcp.json is a writable copy like the
+          host agent dir's.
         '';
       };
 
