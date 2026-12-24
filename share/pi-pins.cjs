@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Audit and bump the nix-pinned npm tree for pi extensions.
 //
-// The manifest is programs.pi.npm.npmRoot; pi.nix builds it with
+// The writable manifest is programs.pi.pins.manifestRoot (default
+// programs.pi.npm.npmRoot); pi.nix builds the node_modules from npmRoot with
 // importNpmLock, and `pi-pins bump` is the only thing that should edit it.
 // The nix wrapper supplies PI_PINS_MANIFEST, PI_PINS_REPO, PI_PINS_ATTR and
 // PI_PINS_SEMVER (npm's own semver, so range checks match npm resolution).

@@ -193,6 +193,12 @@ let
         };
       };
 
+  # The manifest pi-pins edits is pins.manifestRoot when set, otherwise the
+  # npmRoot the build reads its lockfile from (a read-only store path under
+  # pure flake eval, so bumping needs an explicit checkout path).
+  piPinsManifest =
+    if cfg.pins.manifestRoot != null then cfg.pins.manifestRoot else toString cfg.npm.npmRoot;
+
   piPins =
     if cfg.npm == null then
       null
@@ -204,7 +210,7 @@ let
           pkgs.libnotify
         ];
         text = ''
-          export PI_PINS_MANIFEST=${lib.escapeShellArg (toString cfg.npm.npmRoot)}
+          export PI_PINS_MANIFEST=${lib.escapeShellArg piPinsManifest}
           export PI_PINS_SEMVER=${lib.escapeShellArg "${cfg.npm.nodejs}/lib/node_modules/npm/node_modules/semver"}
           export PI_PINS_ATTR=${lib.escapeShellArg cfg.pins.attr}
           ${lib.optionalString (cfg.pins.repo != null) (

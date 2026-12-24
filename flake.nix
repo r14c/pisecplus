@@ -157,6 +157,7 @@
                             type = "api_key";
                             key = "!cat /run/secrets/deepseek";
                           };
+                          pins.manifestRoot = "/home/example/.config/example/pi-npm";
                           container = {
                             enable = true;
                             workmux.enable = true;
