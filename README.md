@@ -20,7 +20,9 @@ podman image. pi never installs or updates packages at runtime.
   by the flake, and the container is the filesystem boundary. The host agent
   dir is not mounted; the container gets its own `agent-sandbox` dir whose
   symlinks point only at the pi store paths the image carries, plus explicitly
-  configured bind mounts (auth, secrets).
+  configured bind mounts (auth, secrets). Configured MCP servers are carried
+  into the container through a writable `mcp.json` copy, with their server
+  command closures in the image.
 - **Egress control in the agent container.** Inside the container pi-sandbox
   keeps its bwrap network sandbox: commands run in a netns with only loopback,
   and DNS/filtering happen at a host-side proxy that only allows the configured
@@ -49,9 +51,13 @@ podman image. pi never installs or updates packages at runtime.
   extracted from home-manager: a `streamLayeredImage` with the pi harness and
   tools, a separate `agent-sandbox` agent dir whose store symlinks resolve
   inside the image, and a systemd user oneshot that stream-loads the image and
-  re-checks `podman image inspect`. Inside the container pi-sandbox keeps its
-  bwrap network egress allowlist while its filesystem sandbox is disabled (the
-  container is the filesystem boundary).
+  re-checks `podman image inspect`. When MCP servers are configured, the
+  container agent dir gets a writable `mcp.json` copy and the image carries
+  the closures of the configured stdio MCP server commands. `pi-plan-mode.json`
+  is not copied into the container; plan mode is an optional extension users
+  can bring themselves. Inside the container pi-sandbox keeps its bwrap network
+  egress allowlist while its filesystem sandbox is disabled (the container is
+  the filesystem boundary).
 - **sandboxed MCP server patterns** (`packages.nix`,
   `modules/services-playwright.nix`) — nixpak bubblewrap jails: the plain
   package is `pkgs.<name>-unwrapped`, and `pkgs.<name>` is the sandboxed
@@ -161,7 +167,9 @@ home-manager's module system requires):
   switch instead of running `peon volume`/`peon packs use`/etc.
 - `programs.mcp.*` — home-manager's own MCP schema; pi reads `mcp.json` and the
   module copies it writable into the agent dir when `programs.mcp.enable` is
-  set.
+  set with at least one server, and into the container agent dir when the
+  container sandbox is enabled (the image includes the server command
+  closures).
 
 ## Layout
 

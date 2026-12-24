@@ -172,6 +172,14 @@
                             ];
                           };
                         };
+                        programs.mcp = {
+                          enable = true;
+                          servers.example = {
+                            enabled = true;
+                            exposure = "deferred";
+                            command = pkgs.lib.getExe pkgs.hello;
+                          };
+                        };
                       }
                     )
                   ];

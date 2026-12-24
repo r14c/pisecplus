@@ -441,6 +441,10 @@ let
   ++ lib.optional (cfg.webSearch != null) pi-web-search
   ++ lib.optional (cfg.agentsMd != null) piSandboxAgents
   ++ lib.optional (cfg.glossary != null) piSandboxGlossary
+  # mcp.json is included so the server commands it names pull their store
+  # closures into the image. The container agent dir gets a writable copy,
+  # not a symlink, because `/mcp` writes enable/exposure toggles back to it.
+  ++ lib.optional (mcpJsonSource != null) mcpJsonSource
   ++ container.extraStorePaths;
 
   # Content is dummy; the file's store-path references are what pull the pi
@@ -676,6 +680,7 @@ in
           install -Dm644 ${npmPackageLockFile} "$dir/npm/package-lock.json"
         ''}
         ${lib.optionalString (cfg.webSearch != null) ''ln -sfnT ${pi-web-search} "$dir/web-search.json"''}
+        ${lib.optionalString (mcpJsonSource != null) ''install -Dm600 ${mcpJsonSource} "$dir/mcp.json"''}
         ${lib.optionalString (cfg.auth != null) ''ln -sfnT /tmp/pi-auth/auth.json "$dir/auth.json"''}
       '';
 
