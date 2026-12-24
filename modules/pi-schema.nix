@@ -1171,12 +1171,13 @@ in
               default = ../share/pi-npm;
               description = ''
                 Directory holding the pinned extension catalog
-                (package-lock.json). Direct dependencies are derived from
-                programs.pi.settings.packages npm: specs, or from this
-                directory's package.json when settings.packages is unset; the
-                lockfile is pruned to their transitive closure. Set this as a
-                plain string path (not a flake store path) if you want
-                `pi-pins bump` to edit it in place.
+                (package.json + package-lock.json). Direct dependencies are
+                derived from programs.pi.settings.packages npm: specs, or from
+                this directory's package.json when settings.packages is unset;
+                the lockfile is pruned to their transitive closure. Read at
+                build time, so under pure flake eval it resolves to a read-only
+                store path; set pins.manifestRoot to the writable checkout if
+                `pi-pins bump` should edit it in place.
               '';
             };
             nodejs = mkOption {
@@ -1228,12 +1229,25 @@ in
             default = true;
             description = "Run `pi-pins audit --notify` daily via a systemd user timer.";
           };
+          manifestRoot = mkOption {
+            type = types.nullOr types.str;
+            default = null;
+            description = ''
+              Directory holding the writable package.json + package-lock.json
+              that `pi-pins bump` edits, as a plain string path (e.g.
+              `"${config.home.homeDirectory}/..."`). Defaults to
+              programs.pi.npm.npmRoot, which under pure flake eval is a
+              read-only store path; set this to the checkout to let `bump`
+              edit it in place.
+            '';
+          };
         };
       };
       default = { };
       description = ''
         Audit the pinned npm extension tree against OSV and bump fixable pins.
-        The manifest is programs.pi.npm.npmRoot.
+        The writable manifest is programs.pi.pins.manifestRoot, defaulting to
+        programs.pi.npm.npmRoot.
       '';
     };
 
