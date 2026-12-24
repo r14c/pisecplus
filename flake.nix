@@ -45,43 +45,14 @@
       ];
 
       pisecplusLib = import ./lib.nix { inherit lib; };
-
-      # Sandboxed MCP servers (plain packages are `<name>-unwrapped`) plus the
-      # pi and workmux packages the modules default to. Also reachable through
-      # pisecplus.packages, but an overlay lets a consumer's programs.mcp name
-      # them as pkgs.<name>.
-      overlay =
-        final: prev:
-        let
-          system = final.stdenv.hostPlatform.system;
-          # prev, not final: packages.nix wraps pkgs.playwright-mcp (and
-          # pkgs.mcp-nixos) in a jail and needs the original package set to
-          # build them from.
-          packages = import ./packages.nix {
-            inherit inputs system;
-            pkgs = prev;
-          };
-        in
-        packages
-        // {
-          pi = inputs.llm-agents.packages.${system}.pi;
-          workmux = inputs.workmux.packages.${system}.default;
-        };
-
-      pkgsFor =
-        system:
-        import inputs.nixpkgs {
-          inherit system;
-          overlays = [ overlay ];
-        };
     in
     inputs.flake-parts.lib.mkFlake { inherit inputs; } {
       inherit systems;
 
+      imports = [ inputs.flake-parts.flakeModules.easyOverlay ];
+
       flake = {
         lib = pisecplusLib;
-
-        overlays.default = overlay;
 
         homeModules = {
           default = ./modules;
@@ -93,16 +64,30 @@
       };
 
       perSystem =
-        { system, ... }:
+        { system, pkgs, ... }:
+        let
+          # pkgs, not final: packages.nix wraps pkgs.playwright-mcp (and
+          # pkgs.mcp-nixos) in a jail and needs the package set it is applied
+          # to, not the finished overlay output. easyOverlay reruns this with
+          # pkgs = prev of the consumer's nixpkgs.
+          packages = import ./packages.nix {
+            inherit inputs system;
+            inherit pkgs;
+          };
+
+          # The checks' home-manager config needs the sandboxed MCP packages
+          # and pi/workmux defaults, which perSystem's plain pkgs lacks.
+          overlaidPkgs = pkgs.extend inputs.self.overlays.default;
+        in
         {
-          packages =
-            import ./packages.nix {
-              inherit inputs system;
-              pkgs = import inputs.nixpkgs { inherit system; };
-            }
-            // {
-              pi = inputs.llm-agents.packages.${system}.pi;
-            };
+          packages = packages // {
+            pi = inputs.llm-agents.packages.${system}.pi;
+          };
+
+          overlayAttrs = packages // {
+            pi = inputs.llm-agents.packages.${system}.pi;
+            workmux = inputs.workmux.packages.${system}.default;
+          };
 
           # Imports the module with the playwright example enabled, so the
           # option declarations, generated config and jailed packages all
@@ -112,7 +97,7 @@
             let
               example =
                 (inputs.home-manager.lib.homeManagerConfiguration {
-                  pkgs = pkgsFor system;
+                  pkgs = overlaidPkgs;
                   modules = [
                     inputs.self.homeModules.default
                     {
@@ -131,7 +116,7 @@
 
               container =
                 (inputs.home-manager.lib.homeManagerConfiguration {
-                  pkgs = pkgsFor system;
+                  pkgs = overlaidPkgs;
                   modules = [
                     inputs.self.homeModules.default
                     (
