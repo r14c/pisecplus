@@ -60,6 +60,12 @@ podman image. pi never installs or updates packages at runtime.
   playwright example: the jail, the `programs.mcp` entry, the shared
   `~/.cache/mcp-artifacts` directory bound at `/artifacts`, and the pi-sandbox
   `allowRead` grant.
+- **peon-ping integration** (`packages.nix`, `flake.nix`, `modules/pi.nix`) —
+  `pkgs.peon-ping` is the flake's peon-ping package joined with `libnotify`
+  (so desktop notifications find `notify-send`), `homeModules.default` imports
+  the peon-ping home module, and enabling `programs.peon-ping` puts `peon` on
+  the pi wrapper's PATH and in `home.packages`, so `pi-peon-adapter` (when
+  listed in `programs.pi.settings.packages`) finds it.
 - **bundled skills** (`share/skills/`) — `jail-mcp-server` (the scaffold, the
   defaults that must be turned off, the `--bind-try` trap, and how to probe a
   jailed stdio server end to end), `git-commit` (the harness/model co-author
@@ -148,6 +154,11 @@ home-manager's module system requires):
   `guestAgentDir`, `agentConfigDir`, `tools`, `extraPackages`,
   `extraStorePaths`, `extraMounts`, `workmux.{enable,extraConfig}`.
 - `programs.pi.services.playwright.*` — `enable`, `enabled`, `exposure`.
+- `programs.peon-ping.*` — the peon-ping home module (`enable`, `package`,
+  `settings`, `installPacks`, ...), re-exported by `homeModules.default`; the
+  default package is the overlaid `pkgs.peon-ping`. Config is declarative:
+  `~/.openpeon/config.json` is a store symlink, so change `settings` and
+  switch instead of running `peon volume`/`peon packs use`/etc.
 - `programs.mcp.*` — home-manager's own MCP schema; pi reads `mcp.json` and the
   module copies it writable into the agent dir when `programs.mcp.enable` is
   set.

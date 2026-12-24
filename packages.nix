@@ -59,6 +59,18 @@ in
 {
   inherit mcp-server-memory-unwrapped playwright-mcp-unwrapped;
 
+  # peon-ping's wrapper pins its own shell/python deps but leaves desktop
+  # notifications to notify-send on PATH, so link libnotify into the same
+  # prefix. The peon-ping home module (imported by homeModules.default) uses
+  # this package by default.
+  peon-ping = pkgs.symlinkJoin {
+    name = "peon-ping-linux";
+    paths = [
+      inputs.peon-ping.packages.${system}.peon-ping
+      pkgs.libnotify
+    ];
+  };
+
   playwright-browsers = playwrightBrowsers;
 
   mcp-server-memory =

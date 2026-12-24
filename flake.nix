@@ -55,7 +55,15 @@
         lib = pisecplusLib;
 
         homeModules = {
-          default = ./modules;
+          # The peon-ping home module is re-exported here so consumers only
+          # need this module to configure programs.peon-ping (with the
+          # overlaid pkgs.peon-ping default, including notify-send).
+          default = {
+            imports = [
+              ./modules
+              inputs.peon-ping.homeManagerModules.default
+            ];
+          };
           pi-schema = ./modules/pi-schema.nix;
           pi = ./modules/pi.nix;
           playwright = ./modules/services-playwright.nix;
@@ -109,7 +117,9 @@
                       programs.pi = {
                         enable = true;
                         services.playwright.enable = true;
+                        settings.packages = [ "npm:pi-peon-adapter@1.1.1" ];
                       };
+                      programs.peon-ping.enable = true;
                     }
                   ];
                 }).activationPackage;

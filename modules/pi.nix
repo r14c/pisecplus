@@ -280,6 +280,16 @@ let
     else
       null;
 
+  # peon-ping is configured through its own home-manager module (imported by
+  # homeModules.default). When enabled, put its package on the pi wrapper's
+  # PATH (pi-peon-adapter shells out to `peon`) and in home.packages so the
+  # CLI is available in sessions and to units that call it.
+  peonPing =
+    if (config.programs ? peon-ping) && config.programs.peon-ping.enable then
+      config.programs.peon-ping.package
+    else
+      null;
+
   piWrapper = pkgs.writeShellApplication {
     name = "pi";
     runtimeInputs = [
@@ -288,6 +298,7 @@ let
       pkgs.socat
       pkgs.bubblewrap
     ]
+    ++ lib.optional (peonPing != null) peonPing
     ++ cfg.extraRuntimeInputs;
     text = ''
       export PI_CODING_AGENT_DIR="''${PI_CODING_AGENT_DIR:-${cfg.agentDir}}"
@@ -556,7 +567,11 @@ in
 {
   config = lib.mkMerge [
     (lib.mkIf cfg.enable {
-      home.packages = [ piWrapper ] ++ lib.optional pinsEnabled piPins;
+      home.packages = [
+        piWrapper
+      ]
+      ++ lib.optional pinsEnabled piPins
+      ++ lib.optional (peonPing != null) peonPing;
 
       home.file = {
         "${cfg.agentDir}/models.json".source = pi-models;
